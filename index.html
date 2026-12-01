@@ -108,7 +108,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg)}
 button,input,select,textarea{font:inherit;color:inherit}
 svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#app{display:grid;grid-template-rows:48px auto 1fr;height:100%}
+#app{display:grid;grid-template-rows:48px auto 1fr;grid-template-columns:minmax(0,1fr);height:100%}
 /* header */
 header{background:var(--hdr);color:#e8ecf5;display:flex;align-items:center;gap:6px;padding:0 10px;min-width:0}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-right:10px;white-space:nowrap}
@@ -273,6 +273,7 @@ mark{background:#ffe08a;padding:0 1px}
 #busy{position:fixed;inset:0;background:rgba(255,255,255,.55);display:none;place-items:center;z-index:70}
 #busy.on{display:grid}
 #busy div{background:#1d2330;color:#fff;padding:12px 18px;border-radius:10px}
+@media (max-width:1560px){#bAdd .lbl,#bSaveAs .lbl,#bNew .lbl{display:none}}@media (max-width:1300px){#bOpen .lbl,#bExport .lbl{display:none}}@media (max-width:1180px){#bSave .lbl,#asstat{display:none}}@media (max-width:1060px){.brand span{display:none}}
 @media (max-width:900px){.rsz{display:none}main{--lw:0px;--rw:0px}main.showleft{--lw:170px}main.showright{--rw:270px}.hb .lbl{display:none}#fname{display:none}}
 </style>
 </head>
@@ -284,6 +285,7 @@ mark{background:#ffe08a;padding:0 1px}
   <button class="hb" id="bOpen" title="Öffnen (Strg+O)"><span data-i="open"></span><span class="lbl">Öffnen</span></button>
   <button class="hb" id="bAdd" title="Weitere PDFs/Bilder anhängen (zusammenführen)"><span data-i="merge"></span><span class="lbl">Zusammenführen</span></button>
   <button class="hb primary" id="bSave" title="Speichern (Strg+S)"><span data-i="save"></span><span class="lbl">Speichern</span></button>
+  <button class="hb" id="bSaveAs" title="Speichern unter … (Strg+Umschalt+S)"><span data-i="saveas"></span><span class="lbl">Speichern unter</span></button>
   <button class="hb" id="bExport" title="Exportieren"><span data-i="export"></span><span class="lbl">Exportieren</span></button>
   <div class="sep"></div>
   <button class="hb" id="bUndo" title="Rückgängig (Strg+Z)"><span data-i="undo"></span></button>
@@ -352,7 +354,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const dlP = (window.claude && typeof window.claude.use === 'function') ? Promise.resolve(window.claude.use('downloads')).catch(() => null) : Promise.resolve(null);
 
 const ICONS = {
-  open:'M3 6h6l2 2h10v11H3z', merge:'M4 4h6v7H4zM14 4h6v7h-6zM7 11v2l5 4 5-4v-2M12 17v4', save:'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7',
+  open:'M3 6h6l2 2h10v11H3z', merge:'M4 4h6v7H4zM14 4h6v7h-6zM7 11v2l5 4 5-4v-2M12 17v4', save:'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7', saveas:'M12 21H5V3h11l3 3v4M8 3v6h8V3M8 21v-7h4M14 20l6-6 2 2-6 6h-2z',
   export:'M12 3v12M7 8l5-5 5 5M4 15v5h16v-5', undo:'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', redo:'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
   minus:'M5 12h14', plus:'M12 5v14M5 12h14', search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', panel:'M4 4h16v16H4zM15 4v16', sidebar:'M4 4h16v16H4zM9 4v16',
   select:'M5 3l14 8-6 2-2 6z', text:'M5 7V4h14v3M12 4v16M9 20h6', highlight:'M4 20h16M7 15l8-8 3 3-8 8H7z', note:'M5 4h14v12l-4 4H5zM15 20v-4h4M8 9h8M8 12h5',
@@ -374,7 +376,7 @@ function paintIcons(root = document) { $$('[data-i]', root).forEach(e => { if (!
 /* ================= State ================= */
 const S = {
   sources: new Map(), pages: [], images: new Map(), scale: 1, zoomMode: 'width', tool: 'select', sel: null,
-  selPages: new Set(), fileName: 'Dokument.pdf', undo: [], redo: [], meta: { title: '', author: '', subject: '', keywords: '', strip: false },
+  selPages: new Set(), fileName: 'Dokument.pdf', fileHandle: null, undo: [], redo: [], meta: { title: '', author: '', subject: '', keywords: '', strip: false },
   placing: null, outline: [], bmSel: null, bmMulti: new Set(), ltab: 'thumbs', hits: [], hitIdx: -1, cur: 0, tab: 'comment', rtab: 'props', organize: false,
   style: { color: '#d32f2f', fill: '', sw: 2, size: 14, font: 'Helvetica', hl: '#ffe14d', opacity: 1, author: 'Ich' }
 };
@@ -463,7 +465,7 @@ async function saveFile(name, data) {
       if (navigator.userActivation && !navigator.userActivation.isActive) { const r = await dialog('Datei ist fertig', `<div class="hint">„${esc(name)}“ · ${fmtSize(blob.size)}</div>`, [{ label: 'Abbrechen', value: null }, { label: 'Speichern unter …', value: 'ok', pri: true }]); if (!r) { toast('Speichern abgebrochen'); return; } }
       const ext = name.split('.').pop().toLowerCase(); const mime = { pdf: 'application/pdf', zip: 'application/zip', txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg' }[ext];
       const h = await window.showSaveFilePicker({ suggestedName: name, types: mime ? [{ description: ext.toUpperCase() + '-Datei', accept: { [mime]: ['.' + ext] } }] : undefined });
-      const w = await h.createWritable(); await w.write(blob); await w.close(); toast('„' + h.name + '“ gespeichert'); if (/\.pdf$/i.test(name)) asMarkSaved(); return;
+      const w = await h.createWritable(); await w.write(blob); await w.close(); toast('„' + h.name + '“ gespeichert'); if (/\.pdf$/i.test(name)) asMarkSaved(); return h;
     } catch (e) { if (e?.name === 'AbortError') { toast('Speichern abgebrochen'); return; } console.warn('Speichern-Dialog nicht verfügbar, normaler Download', e); }
   }
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); toast('„' + name + '“ heruntergeladen'); if (/\.pdf$/i.test(name)) asMarkSaved(); }
@@ -600,7 +602,7 @@ async function imageToPdfBytes(file) {
 }
 async function registerImage(bytes, kind, w, h) { const id = nid(); const url = URL.createObjectURL(new Blob([bytes], { type: kind === 'png' ? 'image/png' : 'image/jpeg' })); S.images.set(id, { bytes, kind, w, h, url }); return id; }
 
-async function importFiles(files, at = S.pages.length, replace = false) {
+async function importFiles(files, at = S.pages.length, replace = false, handle = null) {
   files = [...files]; if (!files.length) return;
   busy(true, 'Dateien werden geladen …');
   const newPages = [], outlines = []; let firstName = null;
@@ -620,7 +622,9 @@ async function importFiles(files, at = S.pages.length, replace = false) {
   busy(false);
   if (!newPages.length) return;
   pushUndo();
+  const wasEmpty = !S.pages.length;
   if (replace) { S.pages = []; S.undo = []; S.redo = []; at = 0; S.hits = []; S.outline = []; S.bmSel = null; }
+  if (replace || wasEmpty) { S.fileHandle = handle && files.length === 1 && /\.pdf$/i.test(files[0].name) ? handle : null; updSaveBtn(); }
   const wrapNodes = replace ? outlines.length > 1 : S.pages.length > 0;
   for (const o of outlines) { if (!wrapNodes) S.outline.push(...o.nodes); else if (o.nodes.length || (replace && outlines.length > 1)) S.outline.push({ id: nid(), title: o.name.replace(/\.pdf$/i, ''), pid: o.first, open: false, children: o.nodes }); }
   if (replace || !S.fileName || S.pages.length === 0) S.fileName = files.length > 1 && replace ? 'Zusammengeführt.pdf' : (firstName || 'Dokument.pdf');
@@ -1375,11 +1379,32 @@ async function drawObj(doc, pg, o, cx) {
     }
   }
 }
+// Speichern: schreibt direkt in die geöffnete Datei (sofern der Browser das erlaubt), sonst wie „Speichern unter“
+async function canWrite(h) { try { if ((await h.queryPermission({ mode: 'readwrite' })) === 'granted') return true; return (await h.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch (e) { console.warn(e); return false; } }
 async function savePdf(opt = {}) {
   if (!S.pages.length) return; commitEditor();
+  let h = !opt.as && !opt.flatten ? S.fileHandle : null;
+  if (h && !(await canWrite(h))) { toast('Kein Schreibzugriff auf „' + h.name + '“ – bitte Speicherort wählen', '', 4500); h = null; }
   busy(true, 'PDF wird erstellt …');
-  try { const bytes = await buildPdf(S.pages, { flatten: opt.flatten }); busy(false); if (opt.flatten) toast('Kommentare wurden fest in die Seiten eingebrannt', '', 4500); const red = S.pages.some(p => p.objs.some(o => o.type === 'redact')); await saveFile(baseName() + '.pdf', bytes); if (red) toast('Schwärzungen wurden endgültig angewendet', '', 4500); }
-  catch (e) { busy(false); console.error(e); toast('Speichern fehlgeschlagen: ' + e.message, 'err', 6000); }
+  try {
+    const bytes = await buildPdf(S.pages, { flatten: opt.flatten }); busy(false); if (opt.flatten) toast('Kommentare wurden fest in die Seiten eingebrannt', '', 4500); const red = S.pages.some(p => p.objs.some(o => o.type === 'redact'));
+    if (h) {
+      try { const w = await h.createWritable(); await w.write(new Blob([bytes], { type: 'application/pdf' })); await w.close(); toast('„' + h.name + '“ gespeichert'); asMarkSaved(); if (red) toast('Schwärzungen wurden endgültig angewendet', '', 4500); return; }
+      catch (e) { console.warn(e); const r = await dialog('Speichern nicht möglich', `<div class="hint">„${esc(h.name)}“ konnte nicht überschrieben werden${/NoModification|InvalidState|locked/i.test(e.name + e.message) ? ' – vermutlich ist die Datei in einem anderen Programm geöffnet' : ''}.<br><small>${esc(e.message || e.name)}</small></div>`, [{ label: 'Abbrechen', value: null }, { label: 'Speichern unter …', value: 'ok', pri: true }]); if (!r) return; }
+    }
+    const nh = await saveFile(baseName() + '.pdf', bytes); if (nh && /\.pdf$/i.test(nh.name)) { S.fileHandle = nh; S.fileName = nh.name; updSaveBtn(); $('#fname').textContent = S.fileName; }
+    if (red) toast('Schwärzungen wurden endgültig angewendet', '', 4500);
+  } catch (e) { busy(false); console.error(e); toast('Speichern fehlgeschlagen: ' + e.message, 'err', 6000); }
+}
+function updSaveBtn() { const b = $('#bSave'); if (b) b.title = S.fileHandle ? `Speichern – überschreibt „${S.fileHandle.name}“ (Strg+S)` : 'Speichern (Strg+S) – beim ersten Mal wird nach dem Speicherort gefragt'; }
+const canPickFiles = () => { try { return !!window.showOpenFilePicker && window.self === window.top; } catch { return false; } };
+async function openFileDialog() { // Öffnen mit Dateigriff, damit „Speichern“ später direkt zurückschreiben kann
+  if (canPickFiles()) {
+    try { const hs = await window.showOpenFilePicker({ multiple: true, types: [{ description: 'PDF und Bilder', accept: { 'application/pdf': ['.pdf'], 'image/*': ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.tif', '.tiff', '.heic', '.heif', '.avif'] } }] });
+      const files = await Promise.all(hs.map(h => h.getFile())); S.sources.clear(); thumbCache.clear(); importFiles(files, 0, true, hs.length === 1 ? hs[0] : null); return;
+    } catch (e) { if (e?.name === 'AbortError') return; console.warn('Dateiauswahl nicht verfügbar', e); }
+  }
+  $('#fileOpen').click();
 }
 async function renderBuilt(bytes, fn) { const doc = await openPdf({ data: bytes, isEvalSupported: false, useSystemFonts: true }).promise; try { for (let i = 1; i <= doc.numPages; i++) { $('#busyt').textContent = `Seite ${i} von ${doc.numPages} …`; await fn(await doc.getPage(i), i, doc.numPages); } } finally { doc.destroy(); } }
 async function imageExportDialog() {
@@ -2802,7 +2827,7 @@ async function asCheckRecovery() {
     for (const id of sess.srcIds) { const b = await asGet('blobs', 's:' + id); if (!b) throw new Error('Sicherung unvollständig'); const ns = await loadSource(new Uint8Array(b.bytes), b.name, b.lib ? true : 'restore'); if (!ns) throw new Error('„' + b.name + '“ konnte nicht geladen werden'); srcMap.set(id, ns.id); }
     for (const id of sess.imgIds || []) { const b = await asGet('blobs', 'i:' + id); if (b) imgMap.set(id, await registerImage(new Uint8Array(b.bytes), b.k, b.w, b.h)); }
     const pages = sess.pages.map(p => ({ ...p, src: p.src ? srcMap.get(p.src) : null, objs: p.objs.map(o => o.type === 'image' ? { ...o, img: imgMap.get(o.img) } : o).filter(o => o.type !== 'image' || o.img) }));
-    S.pages = pages; S.meta = sess.meta || S.meta; S.outline = sess.outline || []; S.fileName = sess.fileName || 'Dokument.pdf'; S.undo = []; S.redo = []; S.sel = null; S.selPages.clear(); S.cur = 0;
+    S.pages = pages; S.meta = sess.meta || S.meta; S.outline = sess.outline || []; S.fileName = sess.fileName || 'Dokument.pdf'; S.fileHandle = null; updSaveBtn(); S.undo = []; S.redo = []; S.sel = null; S.selPages.clear(); S.cur = 0;
     busy(false); rebuildAll(); await asTx('sessions', 'readwrite', st => st.delete(key)); markDirty();
     toast(`„${S.fileName}“ wiederhergestellt (${S.pages.length} Seiten) – bitte jetzt speichern.`, '', 8000);
   } catch (e) { busy(false); console.error(e); toast('Wiederherstellen fehlgeschlagen: ' + e.message, 'err', 8000); }
@@ -2814,7 +2839,7 @@ function createBlankDoc(fmt = 'a4', orient = 'hoch', n = 1) {
   const [, w0, h0] = PAPER[fmt] || PAPER.a4; const [w, h] = orient === 'quer' ? [h0, w0] : [w0, h0];
   commitEditor(); if (S.organize) toggleOrganize(false);
   S.pages = Array.from({ length: Math.max(1, Math.min(500, n)) }, () => makeBlank(w, h));
-  S.fileName = 'Neues Dokument.pdf'; S.meta = { title: '', author: '', subject: '', keywords: '', strip: false }; S.outline = []; S.bmSel = null;
+  S.fileName = 'Neues Dokument.pdf'; S.fileHandle = null; updSaveBtn(); S.meta = { title: '', author: '', subject: '', keywords: '', strip: false }; S.outline = []; S.bmSel = null;
   S.undo = []; S.redo = []; S.hits = []; S.sel = null; S.selPages.clear(); S.cur = 0; S.zoomMode = 'page';
   rebuildAll(); asFreshDoc(); setTimeout(() => scrollToPage(0, true), 30); toast('Neue PDF erstellt – füge Text, Bilder oder Seiten aus anderen Dateien hinzu');
 }
@@ -2837,7 +2862,7 @@ async function newDocDialog() {
 /* ================= Wiring ================= */
 function wire() {
   paintIcons();
-  $('#bOpen').onclick = () => $('#fileOpen').click(); $('#eOpen').onclick = () => $('#fileOpen').click();
+  $('#bOpen').onclick = openFileDialog; $('#eOpen').onclick = openFileDialog;
   $('#bAdd').onclick = () => $('#fileAdd').click();
   $('#eImg').onclick = () => runAction('imgs2pdf');
   $('#eBlank').onclick = newDocDialog;
@@ -2845,8 +2870,8 @@ function wire() {
   $('#fileAdd').onchange = e => { const f = [...e.target.files]; e.target.value = ''; importFiles(f, S.pages.length); };
   $('#fileInsert').onchange = e => { const f = [...e.target.files]; e.target.value = ''; importFiles(f, S.pages.length ? S.cur + 1 : 0); };
   $('#fileImg').onchange = e => { const f = e.target.files[0]; e.target.value = ''; onImagePicked(f); };
-  $('#bSave').onclick = savePdf;
-  $('#bExport').onclick = e => { if (!S.pages.length) return toast('Bitte zuerst ein PDF öffnen'); menu(e.currentTarget, [{ label: 'Als PDF speichern', icon: 'save', fn: () => savePdf() }, { label: 'Speichern – Kommentare fest einbrennen', icon: 'flatten', fn: () => savePdf({ flatten: true }) }, { label: 'Mit Passwort schützen …', icon: 'lock', fn: protectDialog }, { label: 'Als Bilder (PNG/JPG)', icon: 'imgexp', fn: imageExportDialog }, { label: 'Als Text (.txt)', icon: 'textexp', fn: exportText }, { label: 'Ausgewählte Seiten extrahieren', icon: 'extract', fn: extractPages }, { label: 'Dokument teilen (ZIP)', icon: 'split', fn: splitDialog }, '-', { label: 'Komprimieren & für E-Mail teilen …', icon: 'mail', fn: compressSplitDialog }]); };
+  $('#bSave').onclick = () => savePdf(); $('#bSaveAs').onclick = () => savePdf({ as: true }); updSaveBtn();
+  $('#bExport').onclick = e => { if (!S.pages.length) return toast('Bitte zuerst ein PDF öffnen'); menu(e.currentTarget, [{ label: 'Speichern unter …', icon: 'saveas', fn: () => savePdf({ as: true }) }, { label: 'Speichern – Kommentare fest einbrennen', icon: 'flatten', fn: () => savePdf({ flatten: true }) }, { label: 'Mit Passwort schützen …', icon: 'lock', fn: protectDialog }, { label: 'Als Bilder (PNG/JPG)', icon: 'imgexp', fn: imageExportDialog }, { label: 'Als Text (.txt)', icon: 'textexp', fn: exportText }, { label: 'Ausgewählte Seiten extrahieren', icon: 'extract', fn: extractPages }, { label: 'Dokument teilen (ZIP)', icon: 'split', fn: splitDialog }, '-', { label: 'Komprimieren & für E-Mail teilen …', icon: 'mail', fn: compressSplitDialog }]); };
   $('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
   $('#bZi').onclick = () => zoomStep(1); $('#bZo').onclick = () => zoomStep(-1);
   $('#zoomsel').onchange = e => { const v = e.target.value; if (v !== 'custom') setZoom(isNaN(+v) ? v : +v); };
@@ -2875,7 +2900,7 @@ function wire() {
   addEventListener('dragenter', e => { if (e.dataTransfer?.types?.includes('Files')) { dragDepth++; document.body.classList.add('dragover'); } });
   addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove('dragover'); });
   addEventListener('dragover', e => e.preventDefault());
-  addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragover'); const f = [...(e.dataTransfer?.files || [])]; if (!f.length) return; if (!S.pages.length) { S.sources.clear(); importFiles(f, 0, true); } else importFiles(f, S.pages.length); });
+  addEventListener('drop', async e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragover'); const f = [...(e.dataTransfer?.files || [])]; if (!f.length) return; let hp = null; try { if (f.length === 1 && !S.pages.length) hp = e.dataTransfer.items?.[0]?.getAsFileSystemHandle?.(); } catch { } if (!S.pages.length) { let h = null; try { h = hp ? await hp : null; } catch { } if (h && h.kind !== 'file') h = null; S.sources.clear(); importFiles(f, 0, true, h); } else importFiles(f, S.pages.length); });
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (typeof S.zoomMode === 'string' && S.pages.length) setZoom(S.zoomMode); }, 150); });
   addEventListener('keydown', onKey);
   wireBookmarks(); renderBookmarks();
@@ -2888,8 +2913,8 @@ function onKey(e) {
   const tag = e.target.tagName; const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable;
   if ($('#modal').classList.contains('on')) return;
   const mod = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
-  if (mod && k === 's') { e.preventDefault(); savePdf(); return; }
-  if (mod && k === 'o') { e.preventDefault(); $('#fileOpen').click(); return; }
+  if (mod && k === 's') { e.preventDefault(); savePdf({ as: e.shiftKey }); return; }
+  if (mod && k === 'o') { e.preventDefault(); openFileDialog(); return; }
   if (mod && k === 'n' && !e.shiftKey) { e.preventDefault(); newDocDialog(); return; }
   if (mod && k === 'f') { e.preventDefault(); runAction('search'); return; }
   if (mod && k === 'c' && S.textSel && !typing && !window.getSelection()?.toString()) { e.preventDefault(); copyText(S.textSel.text); return; }
@@ -2960,7 +2985,7 @@ if ('launchQueue' in window) {
     if (!params.files || !params.files.length) return;
     try {
       const files = await Promise.all(params.files.map(h => h.getFile()));
-      const go = () => { S.sources.clear(); thumbCache.clear(); importFiles(files, 0, true); };
+      const go = () => { S.sources.clear(); thumbCache.clear(); importFiles(files, 0, true, params.files.length === 1 ? params.files[0] : null); };
       if (Object.keys(measureFonts).length) go(); else setTimeout(go, 400);
     } catch (e) { toast('Datei konnte nicht geöffnet werden: ' + e.message, 'err'); }
   });

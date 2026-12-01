@@ -2,7 +2,7 @@
 
 Automatisierte Testreihe: Die App wird in einem Browser (Chromium) bedient, jedes Ergebnis wird unabhängig geprüft – Seitenzahl und -reihenfolge (pdfinfo/pdftotext), Gültigkeit (qpdf --check), Größenlimits, Darstellung (Pixelanalyse), Formularfelder (pypdf) und Verschlüsselung (qpdf).
 
-**Ergebnis: 44 von 44 Szenarien bestanden, dazu 5 von 5 Absturz- und Speichertests (A1–A5, mit echtem Neustart des Browsers).** Fehler im Browser während des Laufs: keine.
+**Ergebnis: 45 von 45 Szenarien bestanden, dazu 5 von 5 Absturz- und Speichertests (A1–A5, mit echtem Neustart des Browsers).** Fehler im Browser während des Laufs: keine.
 
 | Nr. | Szenario | Ergebnis | Details |
 |---|---|---|---|
@@ -43,13 +43,14 @@ Automatisierte Testreihe: Die App wird in einem Browser (Chromium) bedient, jede
 | S34 | Zusammenführen: Reihenfolge per Maus ziehen | ✅ bestanden | Seite 3, Seite 1, Seite 2 |
 | S35 | Neue leere PDF + Text + Speichern | ✅ bestanden | 2 Seiten, Page size:       841.89 x 595.28 pts (A4), Text: "Neu erstellt äöü" |
 | S36 | Doppelte und leere Seiten in einer Akte finden | ✅ bestanden | 13 doppelte Seiten in 3 Blöcken und 2 leere Seiten → 34 − 15 = 19 Seiten, Gutachten noch 5×1 Seite, alle 3 Rechnungen erhalten |
-| S37 | Doppelte Seiten: gescannte Seiten „nicht prüfen“ | ✅ bestanden | 10 doppelte Seiten in 2 Blöcken und 2 leere Seiten – in 1.4 s (Scans ausgelassen) |
-| S38 | Große Akte (74 S., 46 Scans): nur verdächtige Scans lesen | ✅ bestanden | 13 doppelte Seiten in 3 Blöcken und 2 leere Seiten · gelesen 6 von 46 Scans · 38 s |
+| S37 | Doppelte Seiten: gescannte Seiten „nicht prüfen“ | ✅ bestanden | 10 doppelte Seiten in 2 Blöcken und 2 leere Seiten – in 1.3 s (Scans ausgelassen) |
+| S38 | Große Akte (74 S., 46 Scans): nur verdächtige Scans lesen | ✅ bestanden | 13 doppelte Seiten in 3 Blöcken und 2 leere Seiten · gelesen 6 von 46 Scans · 33 s |
 | S39 | Mehrere / alle Lesezeichen löschen | ✅ bestanden | nach Strg-Auswahl + Entf: K2,K3,K5 · alle gelöscht: „“ · Strg+Z: K2,K3,K5 · gespeichert: K2,K3,K5 |
 | S40 | Text markieren und kopieren (Text-PDF und Scan) | ✅ bestanden | Text-PDF: „Vertraulicher Betrag:“ · Scan, ganze Seite: 6 Zeilen, „Mietvertrag Wohnung Gartenstraße 12“ … |
 | S41 | Objekte per Maus: anklicken, verschieben, Doppelklick, Entf | ✅ bestanden | verschoben um 72 pt, Text nach Doppelklick: „Testtext ergänzt“, Entf löscht: true |
 | S42 | Automatische Lesezeichen (Briefe, E-Mail, Gutachten, Anlage, Beschluss, Scan per Texterkennung) | ✅ bestanden | 6 Vorschläge; gespeicherte Lesezeichen: Schreiben Kanzlei Berger & Partner vom 12.03.2026 – Bauvorhaben Gartenweg 12 – Mängel an der Dachentwässerung@1/E-Mail Huber (umbenannt)@3/Gutachten zur Bausubstanz (Ingenieurbüro Schmidt GmbH) vom 02.02.2026@4/Anlage K3 |
 | S43 | Seiten-/Lesezeichenleiste in der Breite ziehen | ✅ bestanden | Breite 190 → 390 px (Lesezeichen-Tab 390 px), Miniatur 120 → 241 px, Doppelklick → 190 px |
+| S44 | Speichern (überschreibt geöffnete Datei) und Speichern unter | ✅ bestanden | Strg+S überschreibt Original: 10 → 9 Seiten · Speichern unter → „Kopie.pdf“ · danach Strg+S schreibt in Kopie (8 Seiten), Original bleibt bei 9 · Downloads: 0 |
 | A1 | Speicher: 400 Seiten durchscrollen | ✅ bestanden | Seitenbilder im Speicher: vorher 67 (587 MB) → jetzt 1 (9 MB) |
 | A2 | Nur öffnen, ohne Änderung schließen | ✅ bestanden | keine Wiederherstellungsfrage beim Neustart |
 | A3 | Absturz nach Änderungen → Wiederherstellen | ✅ bestanden | Text, Bild, Lesezeichen und gelöschte Seite vollständig wiederhergestellt |

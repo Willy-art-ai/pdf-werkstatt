@@ -41,6 +41,8 @@ Danach läuft die App in einem eigenen Fenster, auch **ohne Internet**. Deine PD
 
 ## Automatische Sicherung
 
+**Speichern und Speichern unter:** „Speichern“ (Strg+S) schreibt direkt in die geöffnete Datei zurück – in Edge und Chrome, wenn die PDF über „Öffnen“, per Doppelklick (als installierte App) oder per Ziehen ins Fenster geöffnet wurde. Beim ersten Mal fragt der Browser einmal, ob die App die Datei ändern darf. „Speichern unter“ (Strg+Umschalt+S) legt eine neue Datei an; danach speichert Strg+S dorthin. In Firefox und in der Claude-Ansicht wird stattdessen heruntergeladen.
+
 Die App sichert deine Arbeit nach jeder Änderung automatisch auf deinem Rechner (im Browser-Speicher, nicht im Internet). Stürzt sie ab oder wird das Fenster geschlossen, ohne zu speichern, fragt sie beim nächsten Start: **„Nicht gespeicherte Arbeit gefunden – wiederherstellen?“** Die Original-PDF wird dabei nie automatisch überschrieben. Oben neben dem Dateinamen siehst du den Stand („✓ gesichert 10:58“). Passwortgeschützte PDFs werden verschlüsselt gesichert.
 
 ## Datenschutz
@@ -49,7 +51,7 @@ Alles läuft im Browser auf deinem Gerät. Von GitHub wird nur das Programm selb
 
 ## Getestet
 
-Die Web-App wurde mit **42 automatisierten Szenarien** sowie Absturz- und Speichertests geprüft – u. a. eine 90-MB-Foto-PDF, 250- und 400-seitige PDFs, Handyfotos in allen Drehlagen, 16-Bit-PNG, animierte GIFs, HEIC/TIFF, CMYK-Bilder, Formulare, vier Verschlüsselungsarten, defekte Dateien, Umlaute und chinesische Zeichen im Dateinamen sowie eine Akte mit mehrfach enthaltenen Gutachten. Ergebnisse: [PRUEFBERICHT-WEBAPP.md](PRUEFBERICHT-WEBAPP.md)
+Die Web-App wurde mit **45 automatisierten Szenarien** sowie Absturz- und Speichertests geprüft – u. a. eine 90-MB-Foto-PDF, 250- und 400-seitige PDFs, Handyfotos in allen Drehlagen, 16-Bit-PNG, animierte GIFs, HEIC/TIFF, CMYK-Bilder, Formulare, vier Verschlüsselungsarten, defekte Dateien, Umlaute und chinesische Zeichen im Dateinamen sowie eine Akte mit mehrfach enthaltenen Gutachten. Ergebnisse: [PRUEFBERICHT-WEBAPP.md](PRUEFBERICHT-WEBAPP.md)
 
 ## Verwendete Bibliotheken
 
