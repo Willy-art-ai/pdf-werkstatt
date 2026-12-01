@@ -26,7 +26,7 @@ Danach läuft die App in einem eigenen Fenster, auch **ohne Internet**. Deine PD
 
 ## Funktionen der Web-App
 
-- **Anzeigen:** schnelles Öffnen auch großer Dateien, Seitenminiaturen, Einzelseiten- oder Fließansicht, Blättern mit ▲▼ / Tastatur, Zoom, Volltextsuche, Lesezeichen (anlegen, verschachteln, mehrere oder alle auf einmal löschen)
+- **Anzeigen:** schnelles Öffnen auch großer Dateien, Seitenminiaturen, Einzelseiten- oder Fließansicht, Blättern mit ▲▼ / Tastatur, Zoom, Volltextsuche, Lesezeichen (anlegen, verschachteln, mehrere oder alle auf einmal löschen) und **automatische Lesezeichen**: erkennt in Akten, wo ein neues Schriftstück beginnt (Brief, E-Mail, Gutachten, Beschluss, Rechnung, Anlage …), und schlägt Titel wie „Schreiben Kanzlei Berger vom 12.03.2026 – Betreff“ vor; gescannte Seiten auf Wunsch per Texterkennung
 - **Text markieren und kopieren:** über Text ziehen, Strg+C – auch über mehrere Zeilen, ganze Seite mit Strg+A, auch auf gescannten Seiten nach der Texterkennung
 - **Kommentieren:** Textmarker (rastet auf Textzeilen ein), Notizen, Freihand, Linien, Pfeile, Formen, Stempel (auch eigene, auch aus Bildern), Unterschrift – als echte PDF-Kommentare, wahlweise **löschbar** oder **fest eingebrannt**
 - **Bearbeiten:** vorhandenen Text ändern, Text und Bilder einfügen, abdecken, zuschneiden, Wasserzeichen, Kopf-/Fußzeilen und Seitenzahlen (Formate wie „- 1 -“ oder „Seite 1 von 9“, auf Wunsch ab Seite 2)
