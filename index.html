@@ -135,13 +135,14 @@ header{background:var(--hdr);color:#e8ecf5;display:flex;align-items:center;gap:6
 .tb svg.i{width:20px;height:20px}
 .tsep{width:1px;background:var(--line);margin:4px 6px}
 /* main */
-main{display:grid;grid-template-columns:var(--lw,190px) 1fr var(--rw,290px);min-height:0}
+main{display:grid;grid-template-columns:var(--lw,var(--lwu,190px)) 1fr var(--rw,var(--rwu,290px));min-height:0}
 main.noleft{--lw:0px}main.noright{--rw:0px}
 #left,#right{background:var(--panel);min-height:0;overflow:hidden;display:flex;flex-direction:column}
 #left{border-right:1px solid var(--line)}
+#left,#right{position:relative}.rsz{position:absolute;top:0;bottom:0;width:6px;cursor:col-resize;z-index:6;touch-action:none}#left>.rsz{right:0}#right>.rsz{left:0}.rsz:hover,.rsz.on{background:var(--acc);opacity:.35}body.rszdrag,body.rszdrag *{cursor:col-resize!important;user-select:none!important}
 #right{border-left:1px solid var(--line)}
 .ph{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-#thumbs{overflow:auto;flex:1;padding:10px 0}
+#thumbs{overflow:auto;flex:1;padding:10px 6px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;column-gap:10px}#thumbs .thumb{margin:0 0 12px;width:var(--tw,150px)}
 .ltabs{display:flex;gap:2px}
 .ltabs button{border:0;background:transparent;padding:3px 7px;border-radius:6px;cursor:pointer;color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .ltabs button.on{background:var(--acc-soft);color:var(--acc)}
@@ -272,7 +273,7 @@ mark{background:#ffe08a;padding:0 1px}
 #busy{position:fixed;inset:0;background:rgba(255,255,255,.55);display:none;place-items:center;z-index:70}
 #busy.on{display:grid}
 #busy div{background:#1d2330;color:#fff;padding:12px 18px;border-radius:10px}
-@media (max-width:900px){main{--lw:0px;--rw:0px}main.showleft{--lw:170px}main.showright{--rw:270px}.hb .lbl{display:none}#fname{display:none}}
+@media (max-width:900px){.rsz{display:none}main{--lw:0px;--rw:0px}main.showleft{--lw:170px}main.showright{--rw:270px}.hb .lbl{display:none}#fname{display:none}}
 </style>
 </head>
 <body class="t-select">
@@ -309,7 +310,7 @@ mark{background:#ffe08a;padding:0 1px}
 </header>
 <div id="ribbon"><div id="tabs"></div><div id="tools"></div></div>
 <main id="main">
-  <aside id="left"><div class="ph"><div class="ltabs"><button data-lt="thumbs" class="on">Seiten</button><button data-lt="bm">Lesezeichen</button></div><span id="selinfo"></span></div><div id="thumbs"></div><div id="bms"><div id="bmbar"></div><div id="bmtree"></div></div></aside>
+  <aside id="left"><div class="rsz" data-rsz="l" title="Breite ändern (ziehen) – Doppelklick: Standardbreite"></div><div class="ph"><div class="ltabs"><button data-lt="thumbs" class="on">Seiten</button><button data-lt="bm">Lesezeichen</button></div><span id="selinfo"></span></div><div id="thumbs"></div><div id="bms"><div id="bmbar"></div><div id="bmtree"></div></div></aside>
   <section id="viewer">
     <div id="pages"></div>
     <div id="grid"></div>
@@ -773,7 +774,8 @@ function renderHits(p) {
 
 /* thumbnails & grid */
 let dragIds = null;
-function buildThumbs() { fillThumbs($('#thumbs'), 130, false); if (S.organize) fillThumbs($('#grid'), 200, true); updSelInfo(); }
+function thumbW() { const lw = $('#left')?.getBoundingClientRect().width || 190; return Math.max(110, Math.min(280, Math.round(lw - 40))); }
+function buildThumbs() { $('#left').style.setProperty('--tw', thumbW() + 'px'); fillThumbs($('#thumbs'), thumbW() - 20, false); if (S.organize) fillThumbs($('#grid'), 200, true); updSelInfo(); }
 let thumbChain = Promise.resolve();
 function fillThumbs(cont, max, grid) {
   cont._tio?.disconnect();
@@ -784,7 +786,7 @@ function fillThumbs(cont, max, grid) {
     if (S.selPages.has(p.id)) t.classList.add('sel'); if (i === S.cur && !grid) t.classList.add('cur');
     const src = p.src ? S.sources.get(p.src) : null; const V = VPfor(p, 1);
     const dims = `${Math.round(V.width / 72 * 25.4)} × ${Math.round(V.height / 72 * 25.4)} mm`;
-    const bw = grid ? 200 : 130, bh = grid ? 260 : 170, k = Math.min(bw / V.width, bh / V.height);
+    const bw = grid ? 200 : max, bh = grid ? 260 : Math.round(max * 1.31), k = Math.min(bw / V.width, bh / V.height);
     t.innerHTML = `<div class="tw ${p.src ? '' : 'blank'}" style="width:${Math.round(V.width * k)}px;height:${Math.round(V.height * k)}px"></div><div class="tl">${i + 1}${grid ? `<br><small>${esc(src ? src.name : 'Leere Seite')} · ${dims}</small>` : ''}</div>` + (grid ? `<div class="gb"><button data-a="rotl" title="Links drehen">${icon('rotl', 15)}</button><button data-a="rotr" title="Rechts drehen">${icon('rotr', 15)}</button><button data-a="dup" title="Duplizieren">${icon('dup', 15)}</button><button data-a="del" title="Löschen">${icon('trash', 15)}</button></div>` : '');
     cont.appendChild(t);
     if (p.src) { t._load = () => thumbURL(p, max).then(u => { if (u && t.isConnected) $('.tw', t).innerHTML = `<img src="${u}" alt="Seite ${i + 1}">`; }); cont._tio.observe(t); }
@@ -2134,7 +2136,7 @@ function writeOutline(out, pages, outPages) {
 }
 function bmFind(id, list = S.outline, parent = null) { for (let i = 0; i < list.length; i++) { const n = list[i]; if (n.id === id) return { node: n, list, i, parent }; const r = bmFind(id, n.children, n); if (r) return r; } return null; }
 const bmContains = (n, id) => n.id === id || n.children.some(c => bmContains(c, id));
-function showLeft(t) { S.ltab = t; $('#left').classList.toggle('bm', t === 'bm'); $$('[data-lt]').forEach(b => b.classList.toggle('on', b.dataset.lt === t)); const m = $('#main'); m.classList.remove('noleft'); if (innerWidth <= 900) m.classList.add('showleft'); renderBookmarks(); }
+function showLeft(t) { S.ltab = t; $('#left').classList.toggle('bm', t === 'bm'); $$('[data-lt]').forEach(b => b.classList.toggle('on', b.dataset.lt === t)); const m = $('#main'); m.classList.remove('noleft'); if (innerWidth <= 900) m.classList.add('showleft'); renderBookmarks(); if (t === 'thumbs' && S.pages.length && $('#left').style.getPropertyValue('--tw') !== thumbW() + 'px') buildThumbs(); }
 function bmAdd(child) {
   if (!S.pages.length) return; const p = S.pages[S.cur]; const n = { id: nid(), title: 'Seite ' + (S.cur + 1), pid: p.id, open: true, children: [] };
   pushUndo(); S.bmMulti.clear(); const f = S.bmSel && bmFind(S.bmSel);
@@ -2925,7 +2927,23 @@ async function setupPdfWorker() {
   if (probe) { try { const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); pdfjsLib.GlobalWorkerOptions.workerPort = w; PDF_WORKER = new pdfjsLib.PDFWorker({ port: w }); return 'worker'; } catch (e) { console.warn('Worker', e); } }
   const sc = document.createElement('script'); sc.textContent = src; document.head.appendChild(sc); return 'main';
 }
+function initResize() { // Seitenleisten in der Breite verstellbar (ziehen am Rand, Doppelklick = Standard)
+  const m = $('#main'), right = $('#right'); if (right && !$('.rsz', right)) right.insertAdjacentHTML('afterbegin', '<div class="rsz" data-rsz="r" title="Breite ändern (ziehen) – Doppelklick: Standardbreite"></div>');
+  const def = { l: 190, r: 290 }, lim = k => [k === 'l' ? 175 : 220, Math.max(260, Math.min(k === 'l' ? 700 : 600, innerWidth * 0.45))];
+  const set = (k, w) => { const [a, b] = lim(k); w = Math.round(Math.max(a, Math.min(b, w))); m.style.setProperty(k === 'l' ? '--lwu' : '--rwu', w + 'px'); return w; };
+  for (const k of ['l', 'r']) { let v = null; try { v = +localStorage.getItem('pw_w' + k); } catch { } if (v) set(k, v); }
+  let tm = null; const after = () => { clearTimeout(tm); tm = setTimeout(() => { if (S.pages.length) buildThumbs(); else $('#left').style.setProperty('--tw', thumbW() + 'px'); if (typeof S.zoomMode === 'string') setZoom(S.zoomMode); }, 120); };
+  $$('.rsz').forEach(h => {
+    const k = h.dataset.rsz;
+    h.onpointerdown = e => { e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('on'); document.body.classList.add('rszdrag');
+      const x0 = e.clientX, w0 = (k === 'l' ? $('#left') : right).getBoundingClientRect().width; let w = w0;
+      h.onpointermove = ev => { w = set(k, k === 'l' ? w0 + ev.clientX - x0 : w0 - (ev.clientX - x0)); };
+      h.onpointerup = h.onpointercancel = () => { h.onpointermove = h.onpointerup = h.onpointercancel = null; h.classList.remove('on'); document.body.classList.remove('rszdrag'); try { localStorage.setItem('pw_w' + k, w); } catch { } after(); }; };
+    h.ondblclick = () => { set(k, def[k]); try { localStorage.removeItem('pw_w' + k); } catch { } after(); };
+  });
+}
 (async function init() {
+  initResize();
   wire();
   if (LIBS_OK) { try { S.workerMode = await setupPdfWorker(); } catch (e) { console.warn(e); } }
   if (!LIBS_OK) { $('.drop p').innerHTML = '<b style="color:var(--danger)">Die PDF-Bibliotheken konnten nicht geladen werden.</b> Bitte die Datei neu laden.'; return; }
