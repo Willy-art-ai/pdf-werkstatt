@@ -2,11 +2,11 @@
 
 Automatisierte Testreihe: Die App wird in einem Browser (Chromium) bedient, jedes Ergebnis wird unabhängig geprüft – Seitenzahl und -reihenfolge (pdfinfo/pdftotext), Gültigkeit (qpdf --check), Größenlimits, Darstellung (Pixelanalyse), Formularfelder (pypdf) und Verschlüsselung (qpdf).
 
-**Ergebnis: 42 von 42 Szenarien bestanden.** Fehler im Browser während des Laufs: keine.
+**Ergebnis: 42 von 42 Szenarien bestanden, dazu 5 von 5 Absturz- und Speichertests (A1–A5, mit echtem Neustart des Browsers).** Fehler im Browser während des Laufs: keine.
 
 | Nr. | Szenario | Ergebnis | Details |
 |---|---|---|---|
-| S01 | Große Foto-PDF (90 MB) öffnen | ✅ bestanden | 26 Seiten, 5.1 s bis zur Anzeige |
+| S01 | Große Foto-PDF (90 MB) öffnen | ✅ bestanden | 26 Seiten, 1.0 s bis zur Anzeige |
 | S02 | Komprimieren „leicht“ | ✅ bestanden | 90,7 → 20.1 MB, Text durchsuchbar: true, qpdf ok |
 | S03 | Komprimieren „mittel“ | ✅ bestanden | 90,7 → 5.2 MB, Text durchsuchbar: true, qpdf ok |
 | S04 | Komprimieren „stark“ | ✅ bestanden | 90,7 → 1.5 MB, Text durchsuchbar: true, qpdf ok |
@@ -44,10 +44,15 @@ Automatisierte Testreihe: Die App wird in einem Browser (Chromium) bedient, jede
 | S35 | Neue leere PDF + Text + Speichern | ✅ bestanden | 2 Seiten, Page size:       841.89 x 595.28 pts (A4), Text: "Neu erstellt äöü" |
 | S36 | Doppelte und leere Seiten in einer Akte finden | ✅ bestanden | 13 doppelte Seiten in 3 Blöcken und 2 leere Seiten → 34 − 15 = 19 Seiten, Gutachten noch 5×1 Seite, alle 3 Rechnungen erhalten |
 | S37 | Doppelte Seiten: gescannte Seiten „nicht prüfen“ | ✅ bestanden | 10 doppelte Seiten in 2 Blöcken und 2 leere Seiten – in 1.3 s (Scans ausgelassen) |
-| S38 | Große Akte (74 S., 46 Scans): nur verdächtige Scans lesen | ✅ bestanden | 13 doppelte Seiten in 3 Blöcken und 2 leere Seiten · gelesen 6 von 46 Scans · 33 s |
+| S38 | Große Akte (74 S., 46 Scans): nur verdächtige Scans lesen | ✅ bestanden | 13 doppelte Seiten in 3 Blöcken und 2 leere Seiten · gelesen 6 von 46 Scans · 34 s |
 | S39 | Mehrere / alle Lesezeichen löschen | ✅ bestanden | nach Strg-Auswahl + Entf: K2,K3,K5 · alle gelöscht: „“ · Strg+Z: K2,K3,K5 · gespeichert: K2,K3,K5 |
 | S40 | Text markieren und kopieren (Text-PDF und Scan) | ✅ bestanden | Text-PDF: „Vertraulicher Betrag:“ · Scan, ganze Seite: 6 Zeilen, „Mietvertrag Wohnung Gartenstraße 12“ … |
 | S41 | Objekte per Maus: anklicken, verschieben, Doppelklick, Entf | ✅ bestanden | verschoben um 72 pt, Text nach Doppelklick: „Testtext ergänzt“, Entf löscht: true |
+| A1 | Speicher: 400 Seiten durchscrollen | ✅ bestanden | Seitenbilder im Speicher: vorher 67 (587 MB) → jetzt 1 (9 MB) |
+| A2 | Nur öffnen, ohne Änderung schließen | ✅ bestanden | keine Wiederherstellungsfrage beim Neustart |
+| A3 | Absturz nach Änderungen → Wiederherstellen | ✅ bestanden | Text, Bild, Lesezeichen und gelöschte Seite vollständig wiederhergestellt |
+| A4 | Nach dem Speichern schließen | ✅ bestanden | keine Wiederherstellungsfrage beim Neustart |
+| A5 | Absturz bei passwortgeschützter PDF | ✅ bestanden | Sicherung liegt verschlüsselt vor; Passwort wird beim Wiederherstellen erneut abgefragt; Änderung (Drehung) erhalten |
 
 ## Während der Prüfung gefundene und behobene Fehler
 
@@ -56,6 +61,7 @@ Automatisierte Testreihe: Die App wird in einem Browser (Chromium) bedient, jede
 3. **Doppelte Seiten (Entwicklung):** Ein reiner Bildvergleich verwechselte gescannte Seiten mit gleichem Aufbau, aber anderen Zahlen. Deshalb gilt jetzt: Seiten sind nur doppelt, wenn ihr Text übereinstimmt – alle Zahlen exakt; gescannte Seiten werden dafür per Texterkennung gelesen. Nur optisch ähnliche Treffer werden nie automatisch vorausgewählt.
 4. **Doppelte Seiten in großen Akten:** Der Textvergleich verglich zunächst nur, welche Wörter vorkommen – Seiten mit ähnlichem Wortschatz galten fälschlich als doppelt (27 statt 13 Treffer). Jetzt werden Wortfolgen verglichen; außerdem liest die Texterkennung nur noch verdächtige Scans (6 statt 46 Seiten, 33 statt 135 Sekunden).
 5. **Objekte per Maus:** Kommentare, Formen und Texte ließen sich nicht anklicken, verschieben oder per Doppelklick bearbeiten – eine unsichtbare Zeichenebene fing die Klicks ab, und der Doppelklick wurde über eine Eigenschaft erkannt, die der Browser bei diesem Ereignis nicht setzt. Behoben; Szenario S41 prüft das jetzt per echter Mausbedienung.
+6. **Abstürze bei großen Dokumenten:** Gezeichnete Seiten blieben nach dem Weiterscrollen im Speicher (bei 400 Seiten mehrere Gigabyte), bis der Browser die App beendete. Jetzt werden Seiten außerhalb des Sichtbereichs freigegeben; der Rückgängig-Verlauf hat eine Speichergrenze. Zusätzlich gibt es eine automatische Sicherung mit Wiederherstellung.
 
 ## Hinweise
 

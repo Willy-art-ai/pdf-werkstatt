@@ -288,7 +288,7 @@ mark{background:#ffe08a;padding:0 1px}
   <button class="hb" id="bUndo" title="Rückgängig (Strg+Z)"><span data-i="undo"></span></button>
   <button class="hb" id="bRedo" title="Wiederholen (Strg+Y)"><span data-i="redo"></span></button>
   <div class="sep"></div>
-  <span id="fname"></span>
+  <span id="fname"></span><span id="asstat" style="color:#7f8aa6;font-size:11.5px;margin-left:8px;white-space:nowrap"></span>
   <div class="grow"></div>
   <button class="hb" id="bLeft" title="Seitenleiste"><span data-i="sidebar"></span></button>
   <button class="hb" id="bPrev" title="Vorherige Seite (← oder Bild ↑)"><span data-i="up"></span></button>
@@ -453,7 +453,7 @@ async function saveFile(name, data) {
   const blob = data instanceof Blob ? data : new Blob([data]);
   const dl = await dlP;
   if (dl) {
-    try { const r = await dl.save({ filename: name, data: blob }); if (r?.status === 'saved') toast('„' + name + '“ gespeichert'); }
+    try { const r = await dl.save({ filename: name, data: blob }); if (r?.status === 'saved') { toast('„' + name + '“ gespeichert'); if (/\.pdf$/i.test(name)) asMarkSaved(); } }
     catch (e) { if (e?.code === 'declined') toast('Speichern abgebrochen'); else if (e?.code === 'rate_limited') toast('Bitte kurz warten und erneut versuchen', 'err'); else toast('Speichern nicht möglich: ' + (e?.message || e?.code), 'err'); }
     return;
   }
@@ -462,10 +462,10 @@ async function saveFile(name, data) {
       if (navigator.userActivation && !navigator.userActivation.isActive) { const r = await dialog('Datei ist fertig', `<div class="hint">„${esc(name)}“ · ${fmtSize(blob.size)}</div>`, [{ label: 'Abbrechen', value: null }, { label: 'Speichern unter …', value: 'ok', pri: true }]); if (!r) { toast('Speichern abgebrochen'); return; } }
       const ext = name.split('.').pop().toLowerCase(); const mime = { pdf: 'application/pdf', zip: 'application/zip', txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg' }[ext];
       const h = await window.showSaveFilePicker({ suggestedName: name, types: mime ? [{ description: ext.toUpperCase() + '-Datei', accept: { [mime]: ['.' + ext] } }] : undefined });
-      const w = await h.createWritable(); await w.write(blob); await w.close(); toast('„' + h.name + '“ gespeichert'); return;
+      const w = await h.createWritable(); await w.write(blob); await w.close(); toast('„' + h.name + '“ gespeichert'); if (/\.pdf$/i.test(name)) asMarkSaved(); return;
     } catch (e) { if (e?.name === 'AbortError') { toast('Speichern abgebrochen'); return; } console.warn('Speichern-Dialog nicht verfügbar, normaler Download', e); }
   }
-  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); toast('„' + name + '“ heruntergeladen'); }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); toast('„' + name + '“ heruntergeladen'); if (/\.pdf$/i.test(name)) asMarkSaved(); }
   catch (e) { toast('Download in dieser Ansicht nicht möglich', 'err'); }
 }
 const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
@@ -477,10 +477,10 @@ function parseRanges(str, max) {
 
 /* ================= Undo ================= */
 const snap = () => JSON.stringify({ pages: S.pages, meta: S.meta, outline: S.outline });
-function pushUndo() { S.undo.push(snap()); if (S.undo.length > 80) S.undo.shift(); S.redo = []; updUndo(); }
+function pushUndo() { S.undo.push(snap()); if (S.undo.length > 80) S.undo.shift(); let tot = S.undo.reduce((a, x) => a + x.length, 0); while (tot > 60e6 && S.undo.length > 3) tot -= S.undo.shift().length; S.redo = []; updUndo(); markDirty(); }
 function restore(snap) { const d = JSON.parse(snap); S.pages = d.pages; S.meta = d.meta; S.outline = d.outline || []; S.bmMulti.clear(); S.sel = null; S.selPages.clear(); rebuildAll(); }
-function undo() { if (!S.undo.length) return; S.redo.push(snap()); restore(S.undo.pop()); updUndo(); }
-function redo() { if (!S.redo.length) return; S.undo.push(snap()); restore(S.redo.pop()); updUndo(); }
+function undo() { if (!S.undo.length) return; markDirty(); S.redo.push(snap()); restore(S.undo.pop()); updUndo(); }
+function redo() { if (!S.redo.length) return; markDirty(); S.undo.push(snap()); restore(S.redo.pop()); updUndo(); }
 function updUndo() { $('#bUndo').disabled = !S.undo.length; $('#bRedo').disabled = !S.redo.length; }
 
 /* ================= Loading ================= */
@@ -507,11 +507,11 @@ async function loadSource(bytes, name, skipAnnots) {
       if (ex.changed) { const nb = await lib.save({ useObjectStreams: true }); src.bytes = nb; try { src.doc.destroy(); } catch { } src.doc = await openPdf({ data: nb.slice(), isEvalSupported: false, useSystemFonts: true }).promise; src.pageCache.clear(); src.textCache.clear(); }
     } catch (e) { console.warn('Anmerkungen', e); }
   };
-  src.pw = usedPw;
+  src.pw = usedPw; if (usedPw) src.rawBytes = bytes;
   const n = doc.numPages, pgs = new Array(n); const big = n > 30;
   for (let i = 0; i < n; i += 24) { const b = await Promise.all(Array.from({ length: Math.min(24, n - i) }, (_, k) => doc.getPage(i + k + 1))); b.forEach((pg, k) => pgs[i + k] = pg); if (big) $('#busyt').textContent = `„${name}“: Seiten werden vorbereitet … ${Math.min(n, i + 24)} von ${n}`; }
-  let needLib = !!skipAnnots;
-  for (let i = 0; i < n && !needLib; i += 24) { const res = await Promise.all(pgs.slice(i, i + 24).map(pg => pg.getAnnotations({ intent: 'display' }).catch(() => []))); if (res.some(a => a.some(x => x.subtype !== 'Link' && x.subtype !== 'Popup'))) needLib = true; }
+  let needLib = skipAnnots === true;
+  for (let i = 0; i < n && !needLib && !skipAnnots; i += 24) { const res = await Promise.all(pgs.slice(i, i + 24).map(pg => pg.getAnnotations({ intent: 'display' }).catch(() => []))); if (res.some(a => a.some(x => x.subtype !== 'Link' && x.subtype !== 'Popup'))) needLib = true; }
   if (!needLib) {
     src.libLazy = true;
     try { const md = await doc.getMetadata(); const inf = md?.info || {}; src.meta = { title: inf.Title || '', author: inf.Author || '', subject: inf.Subject || '', keywords: inf.Keywords || '' }; } catch { }
@@ -628,6 +628,7 @@ async function importFiles(files, at = S.pages.length, replace = false) {
   if (replace) S.zoomMode = 'width';
   rebuildAll();
   updUndo();
+  if (replace) asFreshDoc();
   if (!replace && at < S.pages.length - newPages.length) setTimeout(() => scrollToPage(at), 50);
   toast(newPages.length + (newPages.length === 1 ? ' Seite' : ' Seiten') + ' geladen');
 }
@@ -635,8 +636,12 @@ async function importFiles(files, at = S.pages.length, replace = false) {
 /* ================= Rendering ================= */
 let renderChain = Promise.resolve();
 const visible = new Set();
+function releasePage(id) {
+  const el = pageEls.get(id); if (!el) return; const c = el.querySelector('canvas'); if (c) { c.width = c.height = 0; c.remove(); } el.dataset.rk = '';
+  const p = pageById(id); const src = p?.src && S.sources.get(p.src); const pg = src?.pageCache.get(p.idx); try { pg?.cleanup(); } catch { }
+}
 const io = new IntersectionObserver(ents => {
-  for (const e of ents) { const id = e.target.dataset.id; if (e.isIntersecting) { visible.add(id); queueRender(id); } else visible.delete(id); }
+  for (const e of ents) { const id = e.target.dataset.id; if (e.isIntersecting) { visible.add(id); queueRender(id); } else { visible.delete(id); releasePage(id); } }
 }, { root: null, rootMargin: '800px 0px' });
 const rkey = p => [S.scale, rotOf(p), vbox(p).join(','), p.src, p.idx].join('|');
 function queueRender(id) { renderChain = renderChain.then(() => renderOne(id)).catch(e => console.warn(e)); }
@@ -2598,6 +2603,76 @@ async function batchDialog() {
   await saveFile('Stapel_' + new Date().toISOString().slice(0, 10) + '.zip', await zip.generateAsync({ type: 'blob', compression: 'STORE' }));
 }
 
+/* ================= Automatische Sicherung & Wiederherstellung ================= */
+// Sichert die Arbeit nach jeder Änderung lokal im Browser (IndexedDB). Die Original-PDF wird nie überschrieben.
+const AS = { db: null, sid: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), dirty: false, timer: null, stored: new Set(), off: false, warned: false, lastAt: null };
+function asOpen() {
+  if (AS.db) return Promise.resolve(AS.db);
+  return new Promise((res, rej) => { let r; try { r = indexedDB.open('pdf-werkstatt-sicherung', 1); } catch (e) { return rej(e); }
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs'); if (!d.objectStoreNames.contains('sessions')) d.createObjectStore('sessions'); };
+    r.onsuccess = () => { AS.db = r.result; res(AS.db); }; r.onerror = () => rej(r.error); });
+}
+function asTx(store, mode, fn) { return asOpen().then(d => new Promise((res, rej) => { const t = d.transaction(store, mode); const st = t.objectStore(store); let out; Promise.resolve(fn(st)).then(v => out = v); t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); })); }
+const asGet = (store, key) => asTx(store, 'readonly', st => new Promise(r => { const q = st.get(key); q.onsuccess = () => r(q.result); q.onerror = () => r(undefined); }));
+const asAll = store => asTx(store, 'readonly', st => new Promise(r => { const q = st.getAll(); const k = st.getAllKeys(); let v, kk; q.onsuccess = () => { v = q.result; if (kk) r(kk.map((x, i) => [x, v[i]])); }; k.onsuccess = () => { kk = k.result; if (v) r(kk.map((x, i) => [x, v[i]])); }; }));
+function markDirty() { if (AS.off) return; AS.dirty = true; setAsStatus('…'); clearTimeout(AS.timer); AS.timer = setTimeout(autosave, 1500); }
+function setAsStatus(t, title) { const e = $('#asstat'); if (e) { e.textContent = t; e.title = title || 'Automatische Sicherung: Deine Arbeit wird laufend auf diesem Rechner gesichert und kann nach einem Absturz wiederhergestellt werden.'; } }
+async function autosave(clean) {
+  if (AS.off) return; clearTimeout(AS.timer);
+  try {
+    if (!S.pages.length) { await asTx('sessions', 'readwrite', st => st.delete(AS.sid)); AS.dirty = false; setAsStatus(''); return; }
+    const srcIds = [...new Set(S.pages.map(p => p.src).filter(Boolean))]; const imgIds = [...new Set(S.pages.flatMap(p => p.objs.filter(o => o.type === 'image').map(o => o.img)))];
+    const need = [...srcIds.map(id => ['s:' + id, () => { const s = S.sources.get(id); return { kind: 'pdf', name: s.name, bytes: s.rawBytes || s.bytes, lib: !s.libLazy, enc: !!s.rawBytes }; }]), ...imgIds.map(id => ['i:' + id, () => { const im = S.images.get(id); return im ? { kind: 'img', bytes: im.bytes, k: im.kind, w: im.w, h: im.h } : null; }])].filter(([k]) => !AS.stored.has(k));
+    for (const [k, get] of need) { const v = get(); if (v) { await asTx('blobs', 'readwrite', st => st.put(v, k)); AS.stored.add(k); } }
+    const sess = { savedAt: Date.now(), beat: Date.now(), clean: !!clean, fileName: S.fileName, nPages: S.pages.length, pages: S.pages, meta: S.meta, outline: S.outline, srcIds, imgIds };
+    await asTx('sessions', 'readwrite', st => st.put(JSON.parse(JSON.stringify(sess)), AS.sid));
+    AS.dirty = false; AS.lastAt = new Date(); setAsStatus('✓ gesichert ' + AS.lastAt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+    asCleanup();
+  } catch (e) {
+    console.warn('Sicherung', e);
+    if (!AS.warned) { AS.warned = true; toast(/quota/i.test(e?.name + e?.message) ? 'Automatische Sicherung: Der Browser-Speicher ist voll – bitte zwischendurch manuell speichern.' : 'Automatische Sicherung ist in dieser Ansicht nicht verfügbar – bitte zwischendurch manuell speichern.', 'err', 8000); }
+    setAsStatus('⚠ nicht gesichert', 'Automatische Sicherung nicht möglich – bitte manuell speichern.');
+  }
+}
+async function asCleanup() {
+  try {
+    const sessions = await asAll('sessions'); const keep = new Set(); const now = Date.now();
+    for (const [k, v] of sessions) { if (k !== AS.sid && (v.clean || now - (v.savedAt || 0) > 14 * 864e5)) { await asTx('sessions', 'readwrite', st => st.delete(k)); continue; } v.srcIds?.forEach(i => keep.add('s:' + i)); v.imgIds?.forEach(i => keep.add('i:' + i)); }
+    const blobs = await asTx('blobs', 'readonly', st => new Promise(r => { const q = st.getAllKeys(); q.onsuccess = () => r(q.result); }));
+    for (const k of blobs) if (!keep.has(k)) { await asTx('blobs', 'readwrite', st => st.delete(k)); AS.stored.delete(k); }
+  } catch (e) { console.warn(e); }
+}
+// Frisch geöffnet = nichts zu verlieren: keine Sicherung, bis tatsächlich etwas geändert wird
+function asFreshDoc() { clearTimeout(AS.timer); AS.dirty = false; setAsStatus(''); asTx('sessions', 'readwrite', st => st.delete(AS.sid)).catch(() => { }); }
+function asHeartbeat() {
+  document.addEventListener('input', e => { if (S.pages.length && !e.target.closest('#modal') && !e.target.closest('#pgin') && e.target.id !== 'q') markDirty(); }, true); setInterval(async () => { if (AS.off || !S.pages.length) return; if (AS.dirty) return autosave(); try { await asTx('sessions', 'readwrite', st => new Promise(r => { const q = st.get(AS.sid); q.onsuccess = () => { if (q.result) { q.result.beat = Date.now(); st.put(q.result, AS.sid); } r(); }; })); } catch { } }, 10000); }
+// Nach erfolgreichem manuellen Speichern: Sitzung als „sauber“ markieren – dann keine Wiederherstellungsfrage
+function asMarkSaved() { if (!AS.dirty) autosave(true); else autosave(); }
+async function asCheckRecovery() {
+  let list = [];
+  try { const sessions = await asAll('sessions'); const now = Date.now(); list = sessions.filter(([k, v]) => k !== AS.sid && !v.clean && v.pages?.length && now - (v.beat || v.savedAt) > 25000).sort((a, b) => b[1].savedAt - a[1].savedAt); }
+  catch { AS.off = false; return; }
+  if (!list.length) return;
+  const fmt = t => new Date(t).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const r = await dialog('Nicht gespeicherte Arbeit gefunden', `<div class="hint">Die PDF-Werkstatt wurde beendet, ohne dass die letzten Änderungen gespeichert wurden – zum Beispiel durch einen Absturz. Die automatische Sicherung hat sie aufbewahrt:</div>
+    <div class="list">${list.map(([k, v], i) => `<label class="it" style="cursor:pointer;align-items:center"><input type="radio" name="rs" value="${k}" ${i === 0 ? 'checked' : ''}><span class="m"><div><b>${esc(v.fileName || 'Dokument.pdf')}</b></div><small>${v.nPages} Seiten · zuletzt gesichert ${fmt(v.savedAt)}</small></span></label>`).join('')}</div>
+    <div class="hint" style="margin-top:8px">Nach dem Wiederherstellen bitte einmal <b>speichern</b>. „Verwerfen“ löscht die Sicherung endgültig.</div>`,
+    [{ label: 'Später', value: null }, { label: list.length > 1 ? 'Alle verwerfen' : 'Verwerfen', value: 'drop', dng: true }, { label: 'Wiederherstellen', value: 'ok', pri: true }]);
+  if (!r) return;
+  if (r.v === 'drop') { for (const [k] of list) await asTx('sessions', 'readwrite', st => st.delete(k)); asCleanup(); toast('Sicherung verworfen'); return; }
+  const key = r.vals.rs || list[0][0]; const sess = list.find(([k]) => k === key)[1];
+  busy(true, 'Arbeit wird wiederhergestellt …');
+  try {
+    const srcMap = new Map(), imgMap = new Map();
+    for (const id of sess.srcIds) { const b = await asGet('blobs', 's:' + id); if (!b) throw new Error('Sicherung unvollständig'); const ns = await loadSource(new Uint8Array(b.bytes), b.name, b.lib ? true : 'restore'); if (!ns) throw new Error('„' + b.name + '“ konnte nicht geladen werden'); srcMap.set(id, ns.id); }
+    for (const id of sess.imgIds || []) { const b = await asGet('blobs', 'i:' + id); if (b) imgMap.set(id, await registerImage(new Uint8Array(b.bytes), b.k, b.w, b.h)); }
+    const pages = sess.pages.map(p => ({ ...p, src: p.src ? srcMap.get(p.src) : null, objs: p.objs.map(o => o.type === 'image' ? { ...o, img: imgMap.get(o.img) } : o).filter(o => o.type !== 'image' || o.img) }));
+    S.pages = pages; S.meta = sess.meta || S.meta; S.outline = sess.outline || []; S.fileName = sess.fileName || 'Dokument.pdf'; S.undo = []; S.redo = []; S.sel = null; S.selPages.clear(); S.cur = 0;
+    busy(false); rebuildAll(); await asTx('sessions', 'readwrite', st => st.delete(key)); markDirty();
+    toast(`„${S.fileName}“ wiederhergestellt (${S.pages.length} Seiten) – bitte jetzt speichern.`, '', 8000);
+  } catch (e) { busy(false); console.error(e); toast('Wiederherstellen fehlgeschlagen: ' + e.message, 'err', 8000); }
+}
+
 /* ================= Neues Dokument ================= */
 const PAPER = { a4: ['A4', 595.28, 841.89], a5: ['A5', 419.53, 595.28], a3: ['A3', 841.89, 1190.55], letter: ['US Letter', 612, 792] };
 function createBlankDoc(fmt = 'a4', orient = 'hoch', n = 1) {
@@ -2606,7 +2681,7 @@ function createBlankDoc(fmt = 'a4', orient = 'hoch', n = 1) {
   S.pages = Array.from({ length: Math.max(1, Math.min(500, n)) }, () => makeBlank(w, h));
   S.fileName = 'Neues Dokument.pdf'; S.meta = { title: '', author: '', subject: '', keywords: '', strip: false }; S.outline = []; S.bmSel = null;
   S.undo = []; S.redo = []; S.hits = []; S.sel = null; S.selPages.clear(); S.cur = 0; S.zoomMode = 'page';
-  rebuildAll(); setTimeout(() => scrollToPage(0, true), 30); toast('Neue PDF erstellt – füge Text, Bilder oder Seiten aus anderen Dateien hinzu');
+  rebuildAll(); asFreshDoc(); setTimeout(() => scrollToPage(0, true), 30); toast('Neue PDF erstellt – füge Text, Bilder oder Seiten aus anderen Dateien hinzu');
 }
 const canNewWindow = () => { try { return window.top === window && !/claude\.ai|claudeusercontent/.test(location.host); } catch { return false; } };
 async function newDocDialog() {
@@ -2722,6 +2797,7 @@ async function setupPdfWorker() {
   if (LIBS_OK) { try { S.workerMode = await setupPdfWorker(); } catch (e) { console.warn(e); } }
   if (!LIBS_OK) { $('.drop p').innerHTML = '<b style="color:var(--danger)">Die PDF-Bibliotheken konnten nicht geladen werden.</b> Bitte die Datei neu laden.'; return; }
   await initMeasure();
+  asHeartbeat(); setTimeout(() => asCheckRecovery(), 600);
   const m = location.hash.match(/^#neu-(a4|a5|a3|letter)-(hoch|quer)-(\d+)$/); if (m) { history.replaceState(null, '', location.href.split('#')[0]); createBlankDoc(m[1], m[2], +m[3]); }
 })();
 </script>

@@ -39,13 +39,17 @@ Danach läuft die App in einem eigenen Fenster, auch **ohne Internet**. Deine PD
 - **Texterkennung (OCR):** gescannte Seiten durchsuchbar machen (Deutsch/Englisch, läuft lokal)
 - **Exportieren:** als Bilder (PNG/JPG), als Text; Bilder (JPG, PNG, GIF, WEBP …) zu PDF – Handyfotos werden automatisch richtig gedreht
 
+## Automatische Sicherung
+
+Die App sichert deine Arbeit nach jeder Änderung automatisch auf deinem Rechner (im Browser-Speicher, nicht im Internet). Stürzt sie ab oder wird das Fenster geschlossen, ohne zu speichern, fragt sie beim nächsten Start: **„Nicht gespeicherte Arbeit gefunden – wiederherstellen?“** Die Original-PDF wird dabei nie automatisch überschrieben. Oben neben dem Dateinamen siehst du den Stand („✓ gesichert 10:58“). Passwortgeschützte PDFs werden verschlüsselt gesichert.
+
 ## Datenschutz
 
 Alles läuft im Browser auf deinem Gerät. Von GitHub wird nur das Programm selbst geladen; deine Dateien verlassen den Rechner nicht. Selbst prüfen: Internet ausschalten, PDF öffnen, bearbeiten, speichern – es funktioniert.
 
 ## Getestet
 
-Die Web-App wurde mit **42 automatisierten Szenarien** geprüft – u. a. eine 90-MB-Foto-PDF, 250- und 400-seitige PDFs, Handyfotos in allen Drehlagen, 16-Bit-PNG, animierte GIFs, HEIC/TIFF, CMYK-Bilder, Formulare, vier Verschlüsselungsarten, defekte Dateien, Umlaute und chinesische Zeichen im Dateinamen sowie eine Akte mit mehrfach enthaltenen Gutachten. Ergebnisse: [PRUEFBERICHT-WEBAPP.md](PRUEFBERICHT-WEBAPP.md)
+Die Web-App wurde mit **42 automatisierten Szenarien** sowie Absturz- und Speichertests geprüft – u. a. eine 90-MB-Foto-PDF, 250- und 400-seitige PDFs, Handyfotos in allen Drehlagen, 16-Bit-PNG, animierte GIFs, HEIC/TIFF, CMYK-Bilder, Formulare, vier Verschlüsselungsarten, defekte Dateien, Umlaute und chinesische Zeichen im Dateinamen sowie eine Akte mit mehrfach enthaltenen Gutachten. Ergebnisse: [PRUEFBERICHT-WEBAPP.md](PRUEFBERICHT-WEBAPP.md)
 
 ## Verwendete Bibliotheken
 
